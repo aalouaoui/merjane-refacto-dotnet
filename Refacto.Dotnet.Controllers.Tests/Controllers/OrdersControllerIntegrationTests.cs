@@ -87,8 +87,7 @@ public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFact
         _mockNotificationService.VerifyNoOtherCalls();
 
         var result = await response.Content.ReadFromJsonAsync<ProcessOrderResponse>();
-        Assert.NotNull(result);
-        Assert.Equal(order.Id, result.Id);
+        Assert.Equal(new ProcessOrderResponse(order.Id), result);
     }
 
     private static Order CreateOrder(HashSet<Product> products)
