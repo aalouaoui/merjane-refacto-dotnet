@@ -22,7 +22,9 @@ public class ProductService
         switch (decision)
         {
             case ProductDecision.None:
-                break;
+                // return because we do nothing
+                // So nothing to save
+                return;
             case ProductDecision.SellOne:
                 product.Available--;
                 if (product.Type == "NORMAL")
