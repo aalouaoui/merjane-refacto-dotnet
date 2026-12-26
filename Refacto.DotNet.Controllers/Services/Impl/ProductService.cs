@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Refacto.DotNet.Controllers.Database.Context;
+using Refacto.DotNet.Controllers.Domain;
 using Refacto.DotNet.Controllers.Entities;
 
 namespace Refacto.DotNet.Controllers.Services.Impl
@@ -37,15 +38,7 @@ namespace Refacto.DotNet.Controllers.Services.Impl
             }
             else if (p.Type == "SEASONAL")
             {
-                if (DateTime.Now.Date > p.SeasonStartDate && DateTime.Now.Date < p.SeasonEndDate && p.Available > 0)
-                {
-                    p.Available -= 1;
-                    _ = _ctx.SaveChanges();
-                }
-                else
-                {
-                    HandleSeasonalProduct(p);
-                }
+                HandleSeasonalProduct(p);
             }
             else if (p.Type == "EXPIRABLE")
             {
@@ -68,23 +61,28 @@ namespace Refacto.DotNet.Controllers.Services.Impl
             _ns.SendDelayNotification(leadTime, p.Name);
         }
 
-        public void HandleSeasonalProduct(Product p)
+        public void HandleSeasonalProduct(Product product)
         {
-            if (DateTime.Now.AddDays(p.LeadTime) > p.SeasonEndDate)
+            var decision = SeasonalProductPolicy.Evaluate(product, DateTime.Now);
+            switch (decision)
             {
-                _ns.SendOutOfStockNotification(p.Name);
-                p.Available = 0;
-                _ = _ctx.SaveChanges();
+                case SeasonalDecision.SellOne:
+                    product.Available--;
+                    break;
+                case SeasonalDecision.AnnounceDelay:
+                    NotifyDelay(product.LeadTime, product);
+                    break;
+                case SeasonalDecision.SeasonNotStarted:
+                    _ns.SendOutOfStockNotification(product.Name);
+                    break;
+                case SeasonalDecision.RestockTooLate:
+                    _ns.SendOutOfStockNotification(product.Name);
+                    product.Available = 0;
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unknown seasonal decision: {decision}");
             }
-            else if (p.SeasonStartDate > DateTime.Now)
-            {
-                _ns.SendOutOfStockNotification(p.Name);
-                _ = _ctx.SaveChanges();
-            }
-            else
-            {
-                NotifyDelay(p.LeadTime, p);
-            }
+            _ctx.SaveChanges();
         }
 
         public void HandleExpiredProduct(Product p)
