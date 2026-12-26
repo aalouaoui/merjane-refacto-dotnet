@@ -23,57 +23,13 @@ namespace Refacto.DotNet.Controllers.Controllers
         [ProducesResponseType(200)]
         public ActionResult<ProcessOrderResponse> ProcessOrder(long orderId)
         {
-            Entities.Order? order = _ctx.Orders
+            var order = _ctx.Orders
                 .Include(o => o.Items)
                 .SingleOrDefault(o => o.Id == orderId);
-            Console.WriteLine(order);
-            List<long> ids = new() { orderId };
-            ICollection<Entities.Product>? products = order.Items;
 
-            foreach (Entities.Product p in products)
+            foreach (var product in order.Items)
             {
-                if (p.Type == "NORMAL")
-                {
-                    if (p.Available > 0)
-                    {
-                        p.Available -= 1;
-                        _ctx.Entry(p).State = EntityState.Modified;
-                        _ = _ctx.SaveChanges();
-
-                    }
-                    else
-                    {
-                        int leadTime = p.LeadTime;
-                        if (leadTime > 0)
-                        {
-                            _ps.NotifyDelay(leadTime, p);
-                        }
-                    }
-                }
-                else if (p.Type == "SEASONAL")
-                {
-                    if (DateTime.Now.Date > p.SeasonStartDate && DateTime.Now.Date < p.SeasonEndDate && p.Available > 0)
-                    {
-                        p.Available -= 1;
-                        _ = _ctx.SaveChanges();
-                    }
-                    else
-                    {
-                        _ps.HandleSeasonalProduct(p);
-                    }
-                }
-                else if (p.Type == "EXPIRABLE")
-                {
-                    if (p.Available > 0 && p.ExpiryDate > DateTime.Now.Date)
-                    {
-                        p.Available -= 1;
-                        _ = _ctx.SaveChanges();
-                    }
-                    else
-                    {
-                        _ps.HandleExpiredProduct(p);
-                    }
-                }
+                _ps.ProcessOrderedProduct(product);
             }
 
             return new ProcessOrderResponse(order.Id);
