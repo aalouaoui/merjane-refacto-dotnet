@@ -7,13 +7,13 @@ namespace Refacto.DotNet.Controllers.Services.Impl;
 
 public class ProductService
 {
-    private readonly INotificationService _ns;
-    private readonly AppDbContext _ctx;
+    private readonly INotificationService _notificationService;
+    private readonly AppDbContext _context;
 
-    public ProductService(INotificationService ns, AppDbContext ctx)
+    public ProductService(INotificationService notificationService, AppDbContext context)
     {
-        _ns = ns;
-        _ctx = ctx;
+        _notificationService = notificationService;
+        _context = context;
     }
 
     public void ProcessOrderedProduct(Product product)
@@ -28,7 +28,7 @@ public class ProductService
             case ProductDecision.SellOne:
                 product.Available--;
                 if (product.Type == "NORMAL")
-                    _ctx.Entry(product).State = EntityState.Modified;
+                    _context.Entry(product).State = EntityState.Modified;
                 break;
             case ProductDecision.AnnounceDelay:
                 NotifyDelay(product.LeadTime, product);
@@ -36,26 +36,26 @@ public class ProductService
                 // Because NotifyDelay already calls it
                 return;
             case ProductDecision.SeasonNotStarted:
-                _ns.SendOutOfStockNotification(product.Name);
+                _notificationService.SendOutOfStockNotification(product.Name);
                 break;
             case ProductDecision.RestockTooLate:
-                _ns.SendOutOfStockNotification(product.Name);
+                _notificationService.SendOutOfStockNotification(product.Name);
                 product.Available = 0;
                 break;
             case ProductDecision.NotifyExpiration:
                 var expiryDate = product.ExpiryDate ?? throw new InvalidOperationException("Expirable product requires an expiry date");
-                _ns.SendExpirationNotification(product.Name, expiryDate);
+                _notificationService.SendExpirationNotification(product.Name, expiryDate);
                 product.Available = 0;
                 break;
         }
-        _ctx.SaveChanges();
+        _context.SaveChanges();
     }
 
-    public void NotifyDelay(int leadTime, Product p)
+    public void NotifyDelay(int leadTime, Product product)
     {
-        p.LeadTime = leadTime;
-        _ = _ctx.SaveChanges();
-        _ns.SendDelayNotification(leadTime, p.Name);
+        product.LeadTime = leadTime;
+        _ = _context.SaveChanges();
+        _notificationService.SendDelayNotification(leadTime, product.Name);
     }
 }
 
