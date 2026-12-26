@@ -16,42 +16,37 @@ public class ProductService
         _ctx = ctx;
     }
 
-    public void ProcessOrderedProduct(Product p)
+    public void ProcessOrderedProduct(Product product)
     {
-        if (p.Type == "NORMAL")
+        var decision = ProductPolicy.Evaluate(product, DateTime.Now);
+        switch (decision)
         {
-            if (p.Available > 0)
-            {
-                p.Available -= 1;
-                _ctx.Entry(p).State = EntityState.Modified;
-                _ = _ctx.SaveChanges();
-
-            }
-            else
-            {
-                int leadTime = p.LeadTime;
-                if (leadTime > 0)
-                {
-                    NotifyDelay(leadTime, p);
-                }
-            }
+            case ProductDecision.None:
+                break;
+            case ProductDecision.SellOne:
+                product.Available--;
+                if (product.Type == "NORMAL")
+                    _ctx.Entry(product).State = EntityState.Modified;
+                break;
+            case ProductDecision.AnnounceDelay:
+                NotifyDelay(product.LeadTime, product);
+                // We should return here to avoid calling SaveChanges twice
+                // Because NotifyDelay already calls it
+                return;
+            case ProductDecision.SeasonNotStarted:
+                _ns.SendOutOfStockNotification(product.Name);
+                break;
+            case ProductDecision.RestockTooLate:
+                _ns.SendOutOfStockNotification(product.Name);
+                product.Available = 0;
+                break;
+            case ProductDecision.NotifyExpiration:
+                var expiryDate = product.ExpiryDate ?? throw new InvalidOperationException("Expirable product requires an expiry date");
+                _ns.SendExpirationNotification(product.Name, expiryDate);
+                product.Available = 0;
+                break;
         }
-        else if (p.Type == "SEASONAL")
-        {
-            HandleSeasonalProduct(p);
-        }
-        else if (p.Type == "EXPIRABLE")
-        {
-            if (p.Available > 0 && p.ExpiryDate > DateTime.Now.Date)
-            {
-                p.Available -= 1;
-                _ = _ctx.SaveChanges();
-            }
-            else
-            {
-                HandleExpiredProduct(p);
-            }
-        }
+        _ctx.SaveChanges();
     }
 
     public void NotifyDelay(int leadTime, Product p)
@@ -59,47 +54,6 @@ public class ProductService
         p.LeadTime = leadTime;
         _ = _ctx.SaveChanges();
         _ns.SendDelayNotification(leadTime, p.Name);
-    }
-
-    public void HandleSeasonalProduct(Product product)
-    {
-        var decision = SeasonalProductPolicy.Evaluate(product, DateTime.Now);
-        switch (decision)
-        {
-            case SeasonalDecision.SellOne:
-                product.Available--;
-                break;
-            case SeasonalDecision.AnnounceDelay:
-                NotifyDelay(product.LeadTime, product);
-                // We should return here to avoid calling SaveChanges twice
-                // Because NotifyDelay already calls it
-                return;
-            case SeasonalDecision.SeasonNotStarted:
-                _ns.SendOutOfStockNotification(product.Name);
-                break;
-            case SeasonalDecision.RestockTooLate:
-                _ns.SendOutOfStockNotification(product.Name);
-                product.Available = 0;
-                break;
-            default:
-                throw new InvalidOperationException($"Unknown seasonal decision: {decision}");
-        }
-        _ctx.SaveChanges();
-    }
-
-    public void HandleExpiredProduct(Product p)
-    {
-        if (p.Available > 0 && p.ExpiryDate > DateTime.Now)
-        {
-            p.Available -= 1;
-            _ = _ctx.SaveChanges();
-        }
-        else
-        {
-            _ns.SendExpirationNotification(p.Name, (DateTime)p.ExpiryDate);
-            p.Available = 0;
-            _ = _ctx.SaveChanges();
-        }
     }
 }
 

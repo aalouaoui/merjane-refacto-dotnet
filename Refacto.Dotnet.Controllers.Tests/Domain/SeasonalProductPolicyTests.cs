@@ -6,13 +6,13 @@ namespace Refacto.Dotnet.Controllers.Tests.Domain;
 public class SeasonalProductPolicyTests
 {
     [Theory]
-    [InlineData(10, -5, 2, SeasonalDecision.SellOne)]
-    [InlineData(0, -5, 2, SeasonalDecision.AnnounceDelay)]
-    [InlineData(0, -5, 5, SeasonalDecision.AnnounceDelay)]
-    [InlineData(0, -5, 6, SeasonalDecision.RestockTooLate)]
-    [InlineData(10, 2, 1, SeasonalDecision.SeasonNotStarted)]
-    [InlineData(10, 2, 6, SeasonalDecision.RestockTooLate)]
-    public void Evaluate_ShouldReturnExpectedDecision(int available, int seasonStartOffset, int leadTime, SeasonalDecision expected)
+    [InlineData(10, -5, 2, ProductDecision.SellOne)]
+    [InlineData(0, -5, 2, ProductDecision.AnnounceDelay)]
+    [InlineData(0, -5, 5, ProductDecision.AnnounceDelay)]
+    [InlineData(0, -5, 6, ProductDecision.RestockTooLate)]
+    [InlineData(10, 2, 1, ProductDecision.SeasonNotStarted)]
+    [InlineData(10, 2, 6, ProductDecision.RestockTooLate)]
+    public void Evaluate_ShouldReturnExpectedDecision(int available, int seasonStartOffset, int leadTime, ProductDecision expected)
     {
         var now = new DateTime(2026, 6, 6, 12, 0, 0);
         var product = new Product
