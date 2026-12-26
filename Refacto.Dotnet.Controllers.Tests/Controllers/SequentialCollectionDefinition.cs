@@ -1,8 +1,7 @@
-﻿namespace Refacto.Dotnet.Controllers.Tests.Controllers
+﻿namespace Refacto.Dotnet.Controllers.Tests.Controllers;
+
+[CollectionDefinition("Sequential", DisableParallelization = true)]
+public class SequentialCollectionDefinition
 {
-    [CollectionDefinition("Sequential", DisableParallelization = true)]
-    public class SequentialCollectionDefinition
-    {
-        // WARN: Should not be changed during the exercise
-    }
+    // WARN: Should not be changed during the exercise
 }

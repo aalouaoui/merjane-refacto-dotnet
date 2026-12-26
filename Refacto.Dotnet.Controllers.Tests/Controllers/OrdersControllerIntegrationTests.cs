@@ -6,95 +6,95 @@ using Refacto.DotNet.Controllers.Database.Context;
 using Refacto.DotNet.Controllers.Entities;
 using Refacto.DotNet.Controllers.Services;
 
-namespace Refacto.Dotnet.Controllers.Tests.Controllers
+namespace Refacto.Dotnet.Controllers.Tests.Controllers;
+
+[Collection("Sequential")]
+public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
 {
-    [Collection("Sequential")]
-    public class MyControllerIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+    private readonly WebApplicationFactory<Program> _factory;
+    private readonly AppDbContext _context;
+    private readonly Mock<INotificationService> _mockNotificationService;
+
+    public OrdersControllerIntegrationTests(WebApplicationFactory<Program> factory)
     {
-        private readonly WebApplicationFactory<Program> _factory;
-        private readonly AppDbContext _context;
-        private readonly Mock<INotificationService> _mockNotificationService;
+        _mockNotificationService = new Mock<INotificationService>();
 
-        public MyControllerIntegrationTests(WebApplicationFactory<Program> factory)
+        _factory = factory.WithWebHostBuilder(builder =>
         {
-            _mockNotificationService = new Mock<INotificationService>();
-
-            _factory = factory.WithWebHostBuilder(builder =>
+            _ = builder.ConfigureServices(services =>
             {
-                _ = builder.ConfigureServices(services =>
+                _ = services.AddSingleton(_mockNotificationService.Object);
+
+                ServiceDescriptor? descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
+                if (descriptor != null)
                 {
-                    _ = services.AddSingleton(_mockNotificationService.Object);
+                    _ = services.Remove(descriptor);
+                }
 
-                    ServiceDescriptor? descriptor = services.SingleOrDefault(d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
-                    if (descriptor != null)
-                    {
-                        _ = services.Remove(descriptor);
-                    }
-
-                    // Add ApplicationDbContext using an in-memory database for testing
-                    _ = services.AddDbContext<AppDbContext>(options =>
-                    {
-                        _ = options.UseInMemoryDatabase($"InMemoryDbForTesting-{GetType()}");
-                    });
-                    _ = services.AddScoped((_sp) => _mockNotificationService.Object);
-
-
-                    ServiceProvider sp = services.BuildServiceProvider();
+                // Add ApplicationDbContext using an in-memory database for testing
+                _ = services.AddDbContext<AppDbContext>(options =>
+                {
+                    _ = options.UseInMemoryDatabase($"InMemoryDbForTesting-{GetType()}");
                 });
+                _ = services.AddScoped((_sp) => _mockNotificationService.Object);
+
+
+                ServiceProvider sp = services.BuildServiceProvider();
             });
+        });
 
-            IServiceScope scope = _factory.Services.CreateScope();
-            _context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            _context.Database.EnsureDeleted();
-            _context.Database.EnsureCreated();
-        }
+        IServiceScope scope = _factory.Services.CreateScope();
+        _context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        _context.Database.EnsureDeleted();
+        _context.Database.EnsureCreated();
+    }
 
-        [Fact]
-        public async Task ProcessOrder_ShouldUpdateStockAndNotifyCustomers()
-        {
-            HttpClient client = _factory.CreateClient();
+    [Fact]
+    public async Task ProcessOrder_ShouldUpdateStockAndNotifyCustomers()
+    {
+        HttpClient client = _factory.CreateClient();
 
-            List<Product> allProducts = CreateProducts();
-            HashSet<Product> orderItems = new(allProducts);
-            Order order = CreateOrder(orderItems);
-            await _context.Products.AddRangeAsync(allProducts);
-            _ = await _context.Orders.AddAsync(order);
-            _ = await _context.SaveChangesAsync();
-            _context.ChangeTracker.Clear();
+        List<Product> allProducts = CreateProducts();
+        HashSet<Product> orderItems = new(allProducts);
+        Order order = CreateOrder(orderItems);
+        await _context.Products.AddRangeAsync(allProducts);
+        _ = await _context.Orders.AddAsync(order);
+        _ = await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
 
-            HttpResponseMessage response = await client.PostAsync($"/orders/{order.Id}/processOrder", null);
-            _ = response.EnsureSuccessStatusCode();
+        HttpResponseMessage response = await client.PostAsync($"/orders/{order.Id}/processOrder", null);
+        _ = response.EnsureSuccessStatusCode();
 
-            var stocks = await _context.Products
-                .AsNoTracking()
-                .ToDictionaryAsync(p => p.Name!, p => p.Available);
+        var stocks = await _context.Products
+            .AsNoTracking()
+            .ToDictionaryAsync(p => p.Name!, p => p.Available);
 
-            Assert.Equal(29, stocks["USB Cable"]);
-            Assert.Equal(0, stocks["USB Dongle"]);
-            Assert.Equal(29, stocks["Butter"]);
-            Assert.Equal(0, stocks["Milk"]);
-            Assert.Equal(29, stocks["Watermelon"]);
-            Assert.Equal(30, stocks["Grapes"]);
+        Assert.Equal(29, stocks["USB Cable"]);
+        Assert.Equal(0, stocks["USB Dongle"]);
+        Assert.Equal(29, stocks["Butter"]);
+        Assert.Equal(0, stocks["Milk"]);
+        Assert.Equal(29, stocks["Watermelon"]);
+        Assert.Equal(30, stocks["Grapes"]);
 
-            var milkExpiryDate = allProducts.Single(p => p.Name == "Milk").ExpiryDate!.Value;
-            _mockNotificationService.Verify(service => service.SendDelayNotification(10, "USB Dongle"), Times.Once());
-            _mockNotificationService.Verify(service => service.SendExpirationNotification("Milk", milkExpiryDate), Times.Once());
-            _mockNotificationService.Verify(service => service.SendOutOfStockNotification("Grapes"), Times.Once());
+        var milkExpiryDate = allProducts.Single(p => p.Name == "Milk").ExpiryDate!.Value;
+        _mockNotificationService.Verify(service => service.SendDelayNotification(10, "USB Dongle"), Times.Once());
+        _mockNotificationService.Verify(service => service.SendExpirationNotification("Milk", milkExpiryDate), Times.Once());
+        _mockNotificationService.Verify(service => service.SendOutOfStockNotification("Grapes"), Times.Once());
 
-            _mockNotificationService.VerifyNoOtherCalls();
+        _mockNotificationService.VerifyNoOtherCalls();
 
-            var resultOrder = await _context.Orders.FindAsync(order.Id);
-            Assert.Equal(resultOrder.Id, order.Id);
-        }
+        var resultOrder = await _context.Orders.FindAsync(order.Id);
+        Assert.Equal(resultOrder.Id, order.Id);
+    }
 
-        private static Order CreateOrder(HashSet<Product> products)
-        {
-            return new Order { Items = products };
-        }
+    private static Order CreateOrder(HashSet<Product> products)
+    {
+        return new Order { Items = products };
+    }
 
-        private static List<Product> CreateProducts()
-        {
-            return new List<Product>
+    private static List<Product> CreateProducts()
+    {
+        return new List<Product>
             {
                 new Product { LeadTime = 15, Available = 30, Type = "NORMAL", Name = "USB Cable" },
                 new Product { LeadTime = 10, Available = 0, Type = "NORMAL", Name = "USB Dongle" },
@@ -103,6 +103,6 @@ namespace Refacto.Dotnet.Controllers.Tests.Controllers
                 new Product { LeadTime = 15, Available = 30, Type = "SEASONAL", Name = "Watermelon", SeasonStartDate = DateTime.Now.AddDays(-2), SeasonEndDate = DateTime.Now.AddDays(58) },
                 new Product { LeadTime = 15, Available = 30, Type = "SEASONAL", Name = "Grapes", SeasonStartDate = DateTime.Now.AddDays(180), SeasonEndDate = DateTime.Now.AddDays(240) }
             };
-        }
     }
 }
+

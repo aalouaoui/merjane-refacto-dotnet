@@ -1,6 +1,8 @@
 using Refacto.DotNet.Controllers.Domain;
 using Refacto.DotNet.Controllers.Entities;
 
+namespace Refacto.Dotnet.Controllers.Tests.Domain;
+
 public class SeasonalProductPolicyTests
 {
     [Theory]
