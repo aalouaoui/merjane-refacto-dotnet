@@ -1,8 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc.Testing;
+﻿using System.Net.Http.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Refacto.DotNet.Controllers.Database.Context;
+using Refacto.DotNet.Controllers.Dtos.Product;
 using Refacto.DotNet.Controllers.Entities;
 using Refacto.DotNet.Controllers.Services;
 
@@ -83,8 +86,9 @@ public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFact
 
         _mockNotificationService.VerifyNoOtherCalls();
 
-        var resultOrder = await _context.Orders.FindAsync(order.Id);
-        Assert.Equal(resultOrder.Id, order.Id);
+        var result = await response.Content.ReadFromJsonAsync<ProcessOrderResponse>();
+        Assert.NotNull(result);
+        Assert.Equal(order.Id, result.Id);
     }
 
     private static Order CreateOrder(HashSet<Product> products)
