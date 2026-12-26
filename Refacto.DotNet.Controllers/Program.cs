@@ -16,7 +16,7 @@ builder.Services.AddScoped<OrderProcessingService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    _ = options.UseInMemoryDatabase($"InMemoryDb");
+    _ = options.UseInMemoryDatabase("InMemoryDb");
 });
 
 WebApplication app = builder.Build();

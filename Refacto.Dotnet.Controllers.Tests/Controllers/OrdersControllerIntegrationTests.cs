@@ -42,7 +42,7 @@ public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFact
                 _ = services.AddScoped((_sp) => _mockNotificationService.Object);
 
 
-                ServiceProvider sp = services.BuildServiceProvider();
+                ServiceProvider serviceProvider = services.BuildServiceProvider();
             });
         });
 
@@ -70,7 +70,7 @@ public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFact
 
         var stocks = await _context.Products
             .AsNoTracking()
-            .ToDictionaryAsync(p => p.Name!, p => p.Available);
+            .ToDictionaryAsync(product => product.Name!, product => product.Available);
 
         Assert.Equal(29, stocks["USB Cable"]);
         Assert.Equal(0, stocks["USB Dongle"]);
@@ -79,7 +79,7 @@ public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFact
         Assert.Equal(29, stocks["Watermelon"]);
         Assert.Equal(30, stocks["Grapes"]);
 
-        var milkExpiryDate = allProducts.Single(p => p.Name == "Milk").ExpiryDate!.Value;
+        var milkExpiryDate = allProducts.Single(product => product.Name == "Milk").ExpiryDate!.Value;
         _mockNotificationService.Verify(service => service.SendDelayNotification(10, "USB Dongle"), Times.Once());
         _mockNotificationService.Verify(service => service.SendExpirationNotification("Milk", milkExpiryDate), Times.Once());
         _mockNotificationService.Verify(service => service.SendOutOfStockNotification("Grapes"), Times.Once());
@@ -90,22 +90,15 @@ public class OrdersControllerIntegrationTests : IClassFixture<WebApplicationFact
         Assert.Equal(new ProcessOrderResponse(order.Id), result);
     }
 
-    private static Order CreateOrder(HashSet<Product> products)
-    {
-        return new Order { Items = products };
-    }
+    private static Order CreateOrder(HashSet<Product> products) => new() { Items = products };
 
-    private static List<Product> CreateProducts()
-    {
-        return new List<Product>
-            {
-                new Product { LeadTime = 15, Available = 30, Type = "NORMAL", Name = "USB Cable" },
-                new Product { LeadTime = 10, Available = 0, Type = "NORMAL", Name = "USB Dongle" },
-                new Product { LeadTime = 15, Available = 30, Type = "EXPIRABLE", Name = "Butter", ExpiryDate = DateTime.Now.AddDays(26) },
-                new Product { LeadTime = 90, Available = 6, Type = "EXPIRABLE", Name = "Milk", ExpiryDate = DateTime.Now.AddDays(-2) },
-                new Product { LeadTime = 15, Available = 30, Type = "SEASONAL", Name = "Watermelon", SeasonStartDate = DateTime.Now.AddDays(-2), SeasonEndDate = DateTime.Now.AddDays(58) },
-                new Product { LeadTime = 15, Available = 30, Type = "SEASONAL", Name = "Grapes", SeasonStartDate = DateTime.Now.AddDays(180), SeasonEndDate = DateTime.Now.AddDays(240) }
-            };
-    }
+    private static List<Product> CreateProducts() => new List<Product> {
+        new() { LeadTime = 15, Available = 30, Type = "NORMAL", Name = "USB Cable" },
+        new() { LeadTime = 10, Available = 0, Type = "NORMAL", Name = "USB Dongle" },
+        new() { LeadTime = 15, Available = 30, Type = "EXPIRABLE", Name = "Butter", ExpiryDate = DateTime.Now.AddDays(26) },
+        new() { LeadTime = 90, Available = 6, Type = "EXPIRABLE", Name = "Milk", ExpiryDate = DateTime.Now.AddDays(-2) },
+        new() { LeadTime = 15, Available = 30, Type = "SEASONAL", Name = "Watermelon", SeasonStartDate = DateTime.Now.AddDays(-2), SeasonEndDate = DateTime.Now.AddDays(58) },
+        new() { LeadTime = 15, Available = 30, Type = "SEASONAL", Name = "Grapes", SeasonStartDate = DateTime.Now.AddDays(180), SeasonEndDate = DateTime.Now.AddDays(240) }
+    };
 }
 

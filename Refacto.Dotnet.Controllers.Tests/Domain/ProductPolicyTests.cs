@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Refacto.DotNet.Controllers.Domain;
 using Refacto.DotNet.Controllers.Entities;
 
@@ -24,7 +23,7 @@ public class ProductPolicyTests
 
         Assert.Equal(expected, result);
     }
-   [Theory]
+    [Theory]
     [InlineData(10, 1, ProductDecision.SellOne)]
     [InlineData(10, -1, ProductDecision.NotifyExpiration)]
     [InlineData(10, 0, ProductDecision.NotifyExpiration)]
