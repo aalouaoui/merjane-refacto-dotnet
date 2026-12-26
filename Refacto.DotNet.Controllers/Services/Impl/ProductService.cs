@@ -71,7 +71,9 @@ public class ProductService
                 break;
             case SeasonalDecision.AnnounceDelay:
                 NotifyDelay(product.LeadTime, product);
-                break;
+                // We should return here to avoid calling SaveChanges twice
+                // Because NotifyDelay already calls it
+                return;
             case SeasonalDecision.SeasonNotStarted:
                 _ns.SendOutOfStockNotification(product.Name);
                 break;

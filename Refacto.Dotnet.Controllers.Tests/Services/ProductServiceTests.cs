@@ -21,26 +21,32 @@ public class ProductServiceTests
         _productService = new ProductService(_mockNotificationService.Object, _mockDbContext.Object);
     }
 
-    [Fact]
-    public void Test()
+    [Theory]
+    [InlineData("NORMAL")]
+    [InlineData("SEASONAL")]
+    public void ProcessOrderedProduct_WhenRestockIsPossible_ShouldNotifyDelayOnce(string productType)
     {
-        // GIVEN
+        var today = DateTime.Today;
+
         Product product = new()
         {
-            LeadTime = 15,
+            LeadTime = 2,
             Available = 0,
-            Type = "NORMAL",
-            Name = "RJ45 Cable"
+            Type = productType,
+            Name = "RJ45 Cable",
+            SeasonStartDate = today.AddDays(-5),
+            SeasonEndDate = today.AddDays(10)
         };
 
-        // WHEN
-        _productService.NotifyDelay(product.LeadTime, product);
+        _productService.ProcessOrderedProduct(product);
 
-        // THEN
         Assert.Equal(0, product.Available);
-        Assert.Equal(15, product.LeadTime);
-        _mockDbContext.Verify(ctx => ctx.SaveChanges(), Times.Once());
+        Assert.Equal(2, product.LeadTime);
+
         _mockNotificationService.Verify(service => service.SendDelayNotification(product.LeadTime, product.Name), Times.Once());
+        _mockNotificationService.VerifyNoOtherCalls();
+
+        _mockDbContext.Verify(ctx => ctx.SaveChanges(), Times.Once());
     }
 }
 
