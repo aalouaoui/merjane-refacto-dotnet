@@ -50,7 +50,7 @@ namespace Refacto.Dotnet.Controllers.Tests.Controllers
         }
 
         [Fact]
-        public async Task ProcessOrderShouldReturn()
+        public async Task ProcessOrder_ShouldUpdateStockAndNotifyCustomers()
         {
             HttpClient client = _factory.CreateClient();
 
@@ -65,7 +65,25 @@ namespace Refacto.Dotnet.Controllers.Tests.Controllers
             HttpResponseMessage response = await client.PostAsync($"/orders/{order.Id}/processOrder", null);
             _ = response.EnsureSuccessStatusCode();
 
-            Order? resultOrder = await _context.Orders.FindAsync(order.Id);
+            var stocks = await _context.Products
+                .AsNoTracking()
+                .ToDictionaryAsync(p => p.Name!, p => p.Available);
+
+            Assert.Equal(29, stocks["USB Cable"]);
+            Assert.Equal(0, stocks["USB Dongle"]);
+            Assert.Equal(29, stocks["Butter"]);
+            Assert.Equal(0, stocks["Milk"]);
+            Assert.Equal(29, stocks["Watermelon"]);
+            Assert.Equal(30, stocks["Grapes"]);
+
+            var milkExpiryDate = allProducts.Single(p => p.Name == "Milk").ExpiryDate!.Value;
+            _mockNotificationService.Verify(service => service.SendDelayNotification(10, "USB Dongle"), Times.Once());
+            _mockNotificationService.Verify(service => service.SendExpirationNotification("Milk", milkExpiryDate), Times.Once());
+            _mockNotificationService.Verify(service => service.SendOutOfStockNotification("Grapes"), Times.Once());
+
+            _mockNotificationService.VerifyNoOtherCalls();
+
+            var resultOrder = await _context.Orders.FindAsync(order.Id);
             Assert.Equal(resultOrder.Id, order.Id);
         }
 
